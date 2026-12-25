@@ -1,0 +1,66 @@
+{
+  "info": {
+    "name": "Fuel Route Optimizer API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/health/"
+      }
+    },
+    {
+      "name": "Create Route Plan (Coordinates)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "demo-route-001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"origin\": {\n    \"latitude\": 47.6062,\n    \"longitude\": -122.3321\n  },\n  \"destination\": {\n    \"latitude\": 42.3314,\n    \"longitude\": -83.0458\n  },\n  \"corridor_miles\": 5\n}"
+        },
+        "url": "{{base_url}}/api/v1/route-plans/"
+      }
+    },
+    {
+      "name": "Create Route Plan (Addresses)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"origin\": {\n    \"address\": \"Seattle, WA, USA\"\n  },\n  \"destination\": {\n    \"address\": \"Detroit, MI, USA\"\n  },\n  \"corridor_miles\": 5\n}"
+        },
+        "url": "{{base_url}}/api/v1/route-plans/"
+      }
+    },
+    {
+      "name": "Get Route Plan By ID",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/route-plans/1/"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    }
+  ]
+}
