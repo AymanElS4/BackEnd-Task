@@ -1,66 +1,489 @@
 {
   "info": {
     "name": "Fuel Route Optimizer API",
+    "description": "Collection and automated Postman tests for Fuel Route Optimizer API.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "Health Check",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/api/v1/health/"
-      }
-    },
-    {
-      "name": "Create Route Plan (Coordinates)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Idempotency-Key",
-            "value": "demo-route-001"
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Database is connected', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql('ok');",
+                  "    pm.expect(json.database).to.eql('connected');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/health/"
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"origin\": {\n    \"latitude\": 47.6062,\n    \"longitude\": -122.3321\n  },\n  \"destination\": {\n    \"latitude\": 42.3314,\n    \"longitude\": -83.0458\n  },\n  \"corridor_miles\": 5\n}"
-        },
-        "url": "{{base_url}}/api/v1/route-plans/"
-      }
+        }
+      ]
     },
     {
-      "name": "Create Route Plan (Addresses)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+      "name": "Route Plans - Happy Path & Caching",
+      "item": [
+        {
+          "name": "Create Route Plan (Coordinates) - First Call",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Route geometry and distance are valid', function () {",
+                  "    pm.expect(json.route).to.be.an('object');",
+                  "    pm.expect(json.route.distance_miles).to.be.above(0);",
+                  "    pm.expect(json.route.geometry.type).to.eql('LineString');",
+                  "    pm.expect(json.route.geometry.coordinates).to.be.an('array').that.is.not.empty;",
+                  "});",
+                  "pm.test('Vehicle defaults are applied', function () {",
+                  "    pm.expect(json.vehicle.mpg).to.eql(10);",
+                  "    pm.expect(json.vehicle.max_range_miles).to.eql(500);",
+                  "    pm.expect(json.vehicle.tank_capacity_gallons).to.eql(50);",
+                  "});",
+                  "pm.test('Fuel summary and meta fields are present', function () {",
+                  "    pm.expect(json.fuel_summary).to.have.property('fuel_consumed_gallons');",
+                  "    pm.expect(json.fuel_summary).to.have.property('en_route_refueling_cost_usd');",
+                  "    pm.expect(json.meta).to.have.property('plan_id');",
+                  "    pm.expect(json.meta).to.have.property('cache_hit');",
+                  "    pm.expect(json.meta).to.have.property('routing_api_calls');",
+                  "});",
+                  "if (json.meta && json.meta.plan_id) {",
+                  "    pm.collectionVariables.set('plan_id', json.meta.plan_id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"latitude\": 47.6062,\n    \"longitude\": -122.3321\n  },\n  \"destination\": {\n    \"latitude\": 45.5152,\n    \"longitude\": -122.6784\n  },\n  \"corridor_miles\": 5\n}"
+            },
+            "url": "{{base_url}}/api/v1/route-plans/"
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"origin\": {\n    \"address\": \"Seattle, WA, USA\"\n  },\n  \"destination\": {\n    \"address\": \"Detroit, MI, USA\"\n  },\n  \"corridor_miles\": 5\n}"
         },
-        "url": "{{base_url}}/api/v1/route-plans/"
-      }
+        {
+          "name": "Create Route Plan (Coordinates) - Cache Hit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test('Repeated request is served from cache with 0 external calls', function () {",
+                  "    pm.expect(json.meta.cache_hit).to.eql(true);",
+                  "    pm.expect(json.meta.routing_api_calls).to.eql(0);",
+                  "    pm.expect(json.meta.geocoding_api_calls).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"latitude\": 47.6062,\n    \"longitude\": -122.3321\n  },\n  \"destination\": {\n    \"latitude\": 45.5152,\n    \"longitude\": -122.6784\n  },\n  \"corridor_miles\": 5\n}"
+            },
+            "url": "{{base_url}}/api/v1/route-plans/"
+          }
+        },
+        {
+          "name": "Get Route Plan By ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Persisted route plan contains route and fuel_summary', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('route');",
+                  "    pm.expect(json).to.have.property('fuel_summary');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/route-plans/{{plan_id}}/"
+          }
+        },
+        {
+          "name": "Create Route Plan (US Addresses)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Route computed from US addresses', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.route.distance_miles).to.be.above(0);",
+                  "    pm.expect(json.route.geometry.coordinates).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"address\": \"Seattle, WA, USA\"\n  },\n  \"destination\": {\n    \"address\": \"Portland, OR, USA\"\n  },\n  \"corridor_miles\": 5\n}"
+            },
+            "url": "{{base_url}}/api/v1/route-plans/"
+          }
+        }
+      ]
     },
     {
-      "name": "Get Route Plan By ID",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/api/v1/route-plans/1/"
-      }
+      "name": "Idempotency",
+      "item": [
+        {
+          "name": "Idempotency - Initial Request",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('idempotency_key', 'pm-idem-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('idem_distance', json.route.distance_miles);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"latitude\": 47.6062,\n    \"longitude\": -122.3321\n  },\n  \"destination\": {\n    \"latitude\": 45.5152,\n    \"longitude\": -122.6784\n  },\n  \"corridor_miles\": 5\n}"
+            },
+            "url": "{{base_url}}/api/v1/route-plans/"
+          }
+        },
+        {
+          "name": "Idempotency - Same Key & Same Body (Replay)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns identical route distance from idempotency record', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.route.distance_miles).to.eql(Number(pm.collectionVariables.get('idem_distance')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"latitude\": 47.6062,\n    \"longitude\": -122.3321\n  },\n  \"destination\": {\n    \"latitude\": 45.5152,\n    \"longitude\": -122.6784\n  },\n  \"corridor_miles\": 5\n}"
+            },
+            "url": "{{base_url}}/api/v1/route-plans/"
+          }
+        },
+        {
+          "name": "Idempotency - Same Key & Different Body (409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Error code is IDEMPOTENCY_CONFLICT', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.error.code).to.eql('IDEMPOTENCY_CONFLICT');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"latitude\": 47.6062,\n    \"longitude\": -122.3321\n  },\n  \"destination\": {\n    \"latitude\": 42.3314,\n    \"longitude\": -83.0458\n  },\n  \"corridor_miles\": 5\n}"
+            },
+            "url": "{{base_url}}/api/v1/route-plans/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validation & Error Handling",
+      "item": [
+        {
+          "name": "Reject Incomplete Coordinates (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"latitude\": 47.6062\n  },\n  \"destination\": {\n    \"latitude\": 42.3314,\n    \"longitude\": -83.0458\n  }\n}"
+            },
+            "url": "{{base_url}}/api/v1/route-plans/"
+          }
+        },
+        {
+          "name": "Reject Both Address and Coordinates (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"address\": \"Seattle, WA, USA\",\n    \"latitude\": 47.6062,\n    \"longitude\": -122.3321\n  },\n  \"destination\": {\n    \"latitude\": 42.3314,\n    \"longitude\": -83.0458\n  }\n}"
+            },
+            "url": "{{base_url}}/api/v1/route-plans/"
+          }
+        },
+        {
+          "name": "Reject Out-of-Range Coordinates (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"latitude\": 120.0,\n    \"longitude\": -122.3321\n  },\n  \"destination\": {\n    \"latitude\": 42.3314,\n    \"longitude\": -83.0458\n  }\n}"
+            },
+            "url": "{{base_url}}/api/v1/route-plans/"
+          }
+        },
+        {
+          "name": "Reject Canadian Origin Address (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 422 Unprocessable Entity', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('Error code is ENDPOINT_OUTSIDE_US', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.error.code).to.eql('ENDPOINT_OUTSIDE_US');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": {\n    \"address\": \"Vancouver, BC, Canada\"\n  },\n  \"destination\": {\n    \"address\": \"Seattle, WA, USA\"\n  }\n}"
+            },
+            "url": "{{base_url}}/api/v1/route-plans/"
+          }
+        },
+        {
+          "name": "Get Non-Existent Route Plan (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Error code is NOT_FOUND', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.error.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/route-plans/99999999/"
+          }
+        }
+      ]
     }
   ],
   "variable": [
     {
       "key": "base_url",
       "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "plan_id",
+      "value": "1"
+    },
+    {
+      "key": "idempotency_key",
+      "value": "demo-route-001"
+    },
+    {
+      "key": "idem_distance",
+      "value": "0"
     }
   ]
 }

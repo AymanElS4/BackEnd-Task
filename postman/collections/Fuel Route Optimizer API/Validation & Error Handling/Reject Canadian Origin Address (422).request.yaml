@@ -1,0 +1,29 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/route-plans/'
+order: 4000
+headers:
+  - key: 'Content-Type'
+    value: 'application/json'
+body:
+  type: json
+  content: |-
+    {
+      "origin": {
+        "address": "Vancouver, BC, Canada"
+      },
+      "destination": {
+        "address": "Seattle, WA, USA"
+      }
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 422 Unprocessable Entity', function () {
+          pm.response.to.have.status(422);
+      });
+      pm.test('Error code is ENDPOINT_OUTSIDE_US', function () {
+          const json = pm.response.json();
+          pm.expect(json.error.code).to.eql('ENDPOINT_OUTSIDE_US');
+      });

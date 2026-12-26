@@ -1,0 +1,15 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/route-plans/99999999/'
+order: 5000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 404 Not Found', function () {
+          pm.response.to.have.status(404);
+      });
+      pm.test('Error code is NOT_FOUND', function () {
+          const json = pm.response.json();
+          pm.expect(json.error.code).to.eql('NOT_FOUND');
+      });

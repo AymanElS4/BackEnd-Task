@@ -1,0 +1,34 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/route-plans/'
+order: 2000
+headers:
+  - key: 'Content-Type'
+    value: 'application/json'
+body:
+  type: json
+  content: |-
+    {
+      "origin": {
+        "latitude": 47.6062,
+        "longitude": -122.3321
+      },
+      "destination": {
+        "latitude": 42.3314,
+        "longitude": -83.0458
+      },
+      "corridor_miles": 5
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+      const json = pm.response.json();
+      pm.test('Repeated request is served from cache with 0 external calls', function () {
+          pm.expect(json.meta.cache_hit).to.eql(true);
+          pm.expect(json.meta.routing_api_calls).to.eql(0);
+          pm.expect(json.meta.geocoding_api_calls).to.eql(0);
+      });

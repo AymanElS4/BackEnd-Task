@@ -50,6 +50,11 @@ class Command(BaseCommand):
             help="Filter stations by country code.",
         )
         parser.add_argument(
+            "--state",
+            default=None,
+            help="Filter stations by 2-letter state/province code (e.g., MT, WA).",
+        )
+        parser.add_argument(
             "--limit",
             type=int,
             default=100,
@@ -69,6 +74,8 @@ class Command(BaseCommand):
         qs = FuelStation.objects.filter(geocode_status__in=statuses).order_by("id")
         if options["country"]:
             qs = qs.filter(country_code=options["country"])
+        if options["state"]:
+            qs = qs.filter(region_code=options["state"].strip().upper())
         stations = list(qs[: options["limit"]])
 
         geocoder = PhotonGeocoder(

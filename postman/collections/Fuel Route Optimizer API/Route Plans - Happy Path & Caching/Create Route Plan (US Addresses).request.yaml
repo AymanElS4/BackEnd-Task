@@ -1,0 +1,31 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/route-plans/'
+order: 4000
+headers:
+  - key: 'Content-Type'
+    value: 'application/json'
+body:
+  type: json
+  content: |-
+    {
+      "origin": {
+        "address": "Seattle, WA, USA"
+      },
+      "destination": {
+        "address": "Detroit, MI, USA"
+      },
+      "corridor_miles": 5
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status code is 200', function () {
+          pm.response.to.have.status(200);
+      });
+      pm.test('Route computed from US addresses', function () {
+          const json = pm.response.json();
+          pm.expect(json.route.distance_miles).to.be.above(0);
+          pm.expect(json.route.geometry.coordinates).to.be.an('array').that.is.not.empty;
+      });

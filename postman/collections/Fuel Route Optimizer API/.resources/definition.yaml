@@ -1,0 +1,6 @@
+$kind: collection
+description: Collection and automated Postman tests for Fuel Route Optimizer API.
+variables:
+  idempotency_key: demo-route-001
+  idem_distance: "0"
+  base_url: ""
